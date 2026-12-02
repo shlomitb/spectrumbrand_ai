@@ -27,6 +27,7 @@ function PostCard({ language, platform, content }: { language: Language; platfor
     try {
       await navigator.clipboard.writeText(content);
       setCopied(true); setCopyError(false);
+      window.__lovableEvents?.track?.("project.post_copied", { platform, language });
       if (resetTimer.current) clearTimeout(resetTimer.current);
       resetTimer.current = setTimeout(() => setCopied(false), 3000);
     } catch { setCopyError(true); }
