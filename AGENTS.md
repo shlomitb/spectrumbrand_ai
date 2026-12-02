@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep the bilingual profile domain, validation and translations in a browser-safe module; this keeps language switches consistent without regenerating posts.
+- Generate both language versions in a single public, CSRF-protected server function using Lovable AI Gateway; this preserves the no-sign-up journey and keeps prompts and credentials server-side.
+- Keep transient profile and generated posts in React state, not durable storage; the requested journey does not need saved accounts or expose personal details to other users.
+- Separate welcome, wizard and result screens into focused components, with all visual tokens and custom styles in the global design system; this keeps the calm RTL experience consistent.
