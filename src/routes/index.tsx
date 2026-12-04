@@ -7,7 +7,7 @@ import { Welcome, SpectrumFooter } from "@/components/spectrum-welcome";
 import { Wizard } from "@/components/spectrum-wizard";
 import { Results, WritingScreen } from "@/components/spectrum-results";
 import { generatePosts } from "@/lib/posts.functions";
-import { buildGenerationInput, DEMO_FALLBACK_MS, demoPosts, demoProfile, emptyProfile, WIZARD_STEPS, WRITING_MINIMUM_MS, type DemoId, type Language, type PostInput, type PostPair, type Profile } from "@/lib/spectrum";
+import { benProfile, emptyProfile, profileName, selectedRoles, selectedStrengths, WRITING_MINIMUM_MS, type BilingualPosts, type Language, type Profile } from "@/lib/spectrum";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -26,12 +26,10 @@ function Index() {
   const [screen, setScreen] = useState<"welcome" | "wizard" | "writing" | "results">("welcome");
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [step, setStep] = useState(0);
-  const [posts, setPosts] = useState<PostPair | null>(null);
-  const [currentInput, setCurrentInput] = useState<PostInput | null>(null);
+  const [posts, setPosts] = useState<BilingualPosts | null>(null);
   const [error, setError] = useState(false);
   const generate = useServerFn(generatePosts);
   const inFlight = useRef(false);
-  const generationId = useRef(0);
   const headingRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,71 +41,22 @@ function Index() {
     if (screen !== "welcome") headingRef.current?.focus({ preventScroll: true });
   }, [screen, step]);
 
-  async function writePosts(selectedProfile: Profile, requestedLanguage: Language, inputOverride?: PostInput) {
+  async function writePosts(selectedProfile: Profile) {
     if (inFlight.current) return;
-    const input = inputOverride ?? buildGenerationInput(selectedProfile, requestedLanguage);
-    const id = ++generationId.current;
-    const demoId = selectedProfile.demoId;
-    const canUseDemoFallback = demoId !== null && JSON.stringify(input) === JSON.stringify(buildGenerationInput(selectedProfile, requestedLanguage));
-    let settled = false;
-    let fallbackTimer: number | null = null;
     inFlight.current = true;
-    setError(false); setScreen("writing"); setCurrentInput(input);
+    setError(false); setScreen("writing");
     const minimumDelay = new Promise<void>((resolve) => window.setTimeout(resolve, WRITING_MINIMUM_MS));
-
-    const showPosts = (pair: PostPair, generated: boolean) => {
-      if (settled || generationId.current !== id) return;
-      settled = true;
-      setPosts(pair); setScreen("results"); setError(false); inFlight.current = false;
-      if (generated) window.__lovableEvents?.track?.("project.posts_generated", { is_demo: demoId !== null, language: requestedLanguage });
-    };
-    const showError = () => {
-      if (settled || generationId.current !== id) return;
-      settled = true; setError(true); inFlight.current = false;
-    };
-    const showFallback = () => {
-      if (demoId && canUseDemoFallback) showPosts(demoPosts[demoId][requestedLanguage], false);
-    };
-    if (canUseDemoFallback) fallbackTimer = window.setTimeout(showFallback, DEMO_FALLBACK_MS);
-
     try {
-      const result = await generate({ data: input });
+      const result = await generate({ data: { name: profileName(selectedProfile, "en"), strengths: selectedStrengths(selectedProfile, "en"), roles: selectedRoles(selectedProfile, "en") } });
       await minimumDelay;
-      if (generationId.current !== id || settled) return;
-      if (result.posts && !result.error) showPosts(result.posts, true);
-      else if (canUseDemoFallback) showFallback();
-      else showError();
-    } catch {
-      await minimumDelay;
-      if (generationId.current !== id || settled) return;
-      if (canUseDemoFallback) showFallback();
-      else showError();
-    } finally {
-      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-      if (generationId.current === id) inFlight.current = false;
-    }
+      if (result.posts && !result.error) { setPosts(result.posts); setScreen("results"); window.__lovableEvents?.track?.("project.posts_generated", { is_demo: selectedProfile.isDemo, language }); }
+      else setError(true);
+    } catch { await minimumDelay; setError(true); }
+    finally { inFlight.current = false; }
   }
-
-  function restart() {
-    generationId.current += 1; inFlight.current = false;
-    setScreen("welcome"); setProfile(emptyProfile()); setStep(0); setPosts(null); setCurrentInput(null); setError(false);
-  }
-  function edit() {
-    generationId.current += 1; inFlight.current = false;
-    setStep(0); setScreen("wizard"); setError(false);
-  }
-  function demo(id: DemoId) {
-    const selected = demoProfile(id); setProfile(selected); void writePosts(selected, language);
-  }
-  function changeLanguage(next: Language) {
-    if (next === language) return;
-    window.__lovableEvents?.track?.("project.language_selected", { language: next, screen });
-    setLanguage(next);
-    if ((screen === "results" || screen === "writing") && currentInput) {
-      generationId.current += 1; inFlight.current = false;
-      void writePosts(profile, next, { ...currentInput, language: next });
-    }
-  }
+  function restart() { setScreen("welcome"); setProfile(emptyProfile()); setStep(0); setPosts(null); setError(false); }
+  function edit() { setStep(0); setScreen("wizard"); setError(false); }
+  function demo() { const ben = benProfile(); setProfile(ben); void writePosts(ben); }
 
   return <div className="spectrum-app" dir={language === "he" ? "rtl" : "ltr"} lang={language}>
     <header className="spectrum-header">
@@ -117,22 +66,16 @@ function Index() {
       </a>
       <div className="language-switch" aria-label={language === "he" ? "שפה" : "Language"}>
         <Languages className="size-3.5 ms-1 text-muted-foreground" aria-hidden="true" />
-        <Button className="language-button" variant="ghost" aria-pressed={language === "en"} onClick={() => changeLanguage("en")} lang="en">EN</Button>
+        <Button className="language-button" variant="ghost" aria-pressed={language === "en"} onClick={() => { if (language !== "en") window.__lovableEvents?.track?.("project.language_selected", { language: "en", screen }); setLanguage("en"); }} lang="en">EN</Button>
         <span className="language-divider" aria-hidden="true">|</span>
-        <Button className="language-button" variant="ghost" aria-pressed={language === "he"} onClick={() => changeLanguage("he")} lang="he">עברית</Button>
+        <Button className="language-button" variant="ghost" aria-pressed={language === "he"} onClick={() => { if (language !== "he") window.__lovableEvents?.track?.("project.language_selected", { language: "he", screen }); setLanguage("he"); }} lang="he">עברית</Button>
       </div>
     </header>
     <div ref={headingRef} tabIndex={-1} className="outline-none">
       {screen === "welcome" && <Welcome language={language} onStart={() => { setStep(0); setScreen("wizard"); }} onDemo={demo} />}
-      {screen === "wizard" && <Wizard language={language} profile={profile} step={step} onChange={setProfile} onBack={() => step > 0 ? setStep(step - 1) : setScreen("welcome")} onNext={() => {
-        if (step < WIZARD_STEPS - 1) setStep(step + 1);
-        else {
-          window.__lovableEvents?.track?.("project.wizard_completed", { strength_count: profile.strengthIds.length, role_count: profile.roleIds.length });
-          void writePosts(profile, language);
-        }
-      }} />}
-      {screen === "writing" && currentInput && <WritingScreen language={language} input={currentInput} error={error} onRetry={() => void writePosts(profile, language, currentInput)} onEdit={edit} />}
-      {screen === "results" && posts && currentInput && <Results language={language} posts={posts} input={currentInput} isDemo={profile.demoId !== null} onRegenerate={(updated) => void writePosts(profile, language, updated)} onEdit={edit} onRestart={restart} />}
+      {screen === "wizard" && <Wizard language={language} profile={profile} step={step} onChange={setProfile} onBack={() => step > 0 ? setStep(step - 1) : setScreen("welcome")} onNext={() => step < 2 ? setStep(step + 1) : (window.__lovableEvents?.track?.("project.wizard_completed", { strength_count: profile.strengthIds.length, role_count: profile.roleIds.length }), void writePosts(profile))} />}
+      {screen === "writing" && <WritingScreen language={language} profile={profile} error={error} onRetry={() => void writePosts(profile)} onEdit={edit} />}
+      {screen === "results" && posts && <Results language={language} posts={posts} isDemo={profile.isDemo} onEdit={edit} onRestart={restart} />}
     </div>
     <SpectrumFooter language={language} />
   </div>;

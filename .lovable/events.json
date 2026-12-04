@@ -63,7 +63,7 @@
     },
     "project.posts_generated": {
       "event_schema_version": 1,
-      "description": "AI-written LinkedIn and Facebook posts were generated successfully and shown.",
+      "description": "Bilingual posts were generated successfully and shown.",
       "privacy": {
         "contains_pii": false,
         "purpose": "product_analytics"
@@ -91,7 +91,7 @@
     },
     "project.wizard_completed": {
       "event_schema_version": 1,
-      "description": "The visitor finished the six-step wizard and asked for posts.",
+      "description": "The visitor finished the 3-step wizard and asked for posts.",
       "privacy": {
         "contains_pii": false,
         "purpose": "product_analytics"

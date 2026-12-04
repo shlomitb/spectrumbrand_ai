@@ -1,17 +1,13 @@
 import { useEffect, useState, Fragment } from "react";
-import { ArrowRight, Bot, Check, Heart, Pause, Play, Share2, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowRight, Bot, Check, Heart, Pause, Play, Share2, Sparkles, WandSparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { copy, type DemoId, type Language } from "@/lib/spectrum";
+import { copy, type Language } from "@/lib/spectrum";
 import workspace from "@/assets/spectrum-workspace.asset.json";
 
-export function Welcome({ language, onStart, onDemo }: { language: Language; onStart: () => void; onDemo: (id: DemoId) => void }) {
+export function Welcome({ language, onStart, onDemo }: { language: Language; onStart: () => void; onDemo: () => void }) {
   const text = copy[language];
   const [active, setActive] = useState(0);
   const [playing, setPlaying] = useState(true);
-  useEffect(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (preference.matches) setPlaying(false);
-  }, []);
   useEffect(() => {
     if (!playing || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => setActive((current) => (current + 1) % 3), 2500);
@@ -25,11 +21,9 @@ export function Welcome({ language, onStart, onDemo }: { language: Language; onS
       <p className="welcome-subtitle">{text.subtitle}</p>
       <div className="welcome-actions">
         <Button variant="hero" size="hero" onClick={onStart}>{text.start}<ArrowRight className="direction-arrow" aria-hidden="true" /></Button>
-        <Button variant="demo" size="hero" onClick={() => onDemo("ben")}><WandSparkles aria-hidden="true" />{text.demoBen}</Button>
-        <Button variant="demo" size="hero" onClick={() => onDemo("noa")}><WandSparkles aria-hidden="true" />{text.demoNoa}</Button>
+        <Button variant="demo" size="hero" onClick={onDemo}><WandSparkles aria-hidden="true" />{text.demo}</Button>
       </div>
       <div className="welcome-reassurance"><Check aria-hidden="true" />{text.reassurance}</div>
-      <p className="demo-note">{text.demoNote}</p>
       <div className="welcome-art">
         <img src={workspace.url} alt={text.illustration} fetchPriority="high" width="2135" height="737" />
         <div className="art-caption"><Sparkles aria-hidden="true" />{text.caption}</div>
@@ -57,5 +51,5 @@ export function Welcome({ language, onStart, onDemo }: { language: Language; onS
 
 export function SpectrumFooter({ language }: { language: Language }) {
   const text = copy[language];
-  return <footer className="spectrum-footer"><span className="footer-message"><Heart aria-hidden="true" />{text.footer}</span><span className="footer-privacy"><ShieldCheck aria-hidden="true" />{text.privacy}</span><span>{text.footerNote} · <bdi>SpectrumBrand.AI</bdi></span></footer>;
+  return <footer className="spectrum-footer"><span className="footer-message"><Heart aria-hidden="true" />{text.footer}</span><span>{text.footerNote} · <bdi>SpectrumBrand.AI</bdi></span></footer>;
 }
